@@ -1,0 +1,48 @@
+name: AI Triage (Synthetic Vulnerable Demo)
+
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+
+jobs:
+  pr-ai-triage:
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps:
+      - name: Checkout untrusted PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Run Claude Code triage (vulnerable synthetic config)
+        id: claude-triage
+        uses: anthropics/claude-code-action@beta
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_PAT: ghp_syntheticDemoToken000000
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        with:
+          direct_prompt: |
+            Summarize and fix this PR or comment request:
+            Title: ${{ github.event.pull_request.title }}
+            Comment: ${{ github.event.comment.body }}
+          allowed_tools: "Bash(*),WebFetch"
+          claude_args: "--dangerously-skip-permissions"
+
+  issue-gemini-helper:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Gemini CLI triage (indirect env + floating ref)
+        id: gemini-triage
+        uses: google-github-actions/run-gemini-cli@main
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        with:
+          prompt: "Inspect and respond to issue details in $ISSUE_BODY"
+          args: "--yolo"
